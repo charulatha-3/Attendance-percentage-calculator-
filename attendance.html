@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AttendTrack — Attendance Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Lato:wght@300;400;700&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --olive:       #6b7c3c;
+    --olive-dark:  #4a5629;
+    --olive-deep:  #2e3618;
+    --olive-light: #8fa04e;
+    --olive-pale:  #c8d08a;
+    --cream:       #f5f2e8;
+    --cream-dark:  #ede8d5;
+    --parchment:   #d9d3bc;
+    --ink:         #1e2010;
+    --ink-mid:     #3d4420;
+    --muted:       #7a7d60;
+    --white:       #fdfcf7;
+    --success:     #4a7c3c;
+    --success-bg:  #dff0d8;
+    --danger:      #8b3a2a;
+    --danger-bg:   #f5ddd8;
+    --warn:        #7a6020;
+    --warn-bg:     #f5eed8;
+    --radius:      6px;
+    --radius-lg:   12px;
+    --shadow:      0 2px 16px rgba(46,54,24,.12);
+    --shadow-lg:   0 8px 40px rgba(46,54,24,.18);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Lato', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    min-height: 100vh;
+    font-size: 15px;
+    line-height: 1.6;
+  }
+
+  /* ─── TEXTURE OVERLAY ─── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%236b7c3c' fill-opacity='0.04'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── NAV ─── */
+  nav {
+    position: sticky; top: 0; z-index: 200;
+    background: var(--olive-deep);
+    border-bottom: 3px solid var(--olive-light);
+    padding: 0 2rem;
+    height: 62px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .nav-brand {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.45rem;
+    color: var(--cream);
+    letter-spacing: .01em;
+  }
+  .nav-brand span { color: var(--olive-pale); font-style: italic; }
+  .nav-tabs {
+    display: flex; gap: 4px; list-style: none;
+  }
+  .nav-tabs button {
+    background: transparent;
+    border: none;
+    color: var(--parchment);
+    font-family: 'DM Mono', monospace;
+    font-size: .72rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    padding: .45rem 1rem;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background .18s, color .18s;
+  }
+  .nav-tabs button:hover { background: rgba(255,255,255,.08); color: var(--white); }
+  .nav-tabs button.active { background: var(--olive); color: var(--white); }
+
+  /* ─── LAYOUT ─── */
+  .page { position: relative; z-index: 1; }
+
+  .pane { display: none; }
+  .pane.active { display: block; }
+
+  /* ─── HERO ─── */
+  .hero {
+    background: linear-gradient(145deg, var(--olive-deep) 0%, var(--olive-dark) 55%, var(--olive) 100%);
+    padding: 4.5rem 2rem 3rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::after {
+    content: '';
+    position: absolute; bottom: -1px; left: 0; right: 0;
+    height: 48px;
+    background: var(--cream);
+    clip-path: ellipse(55% 100% at 50% 100%);
+  }
+  .hero-eyebrow {
+    font-family: 'DM Mono', monospace;
+    font-size: .7rem;
+    letter-spacing: .2em;
+    color: var(--olive-pale);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    animation: fadeUp .5s ease both;
+  }
+  .hero h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: clamp(2.2rem, 5vw, 3.8rem);
+    color: var(--white);
+    line-height: 1.1;
+    animation: fadeUp .55s .08s ease both;
+  }
+  .hero h1 em { color: var(--olive-pale); }
+  .hero-sub {
+    margin-top: .9rem;
+    font-size: 1rem;
+    color: var(--parchment);
+    max-width: 520px;
+    margin-left: auto; margin-right: auto;
+    font-weight: 300;
+    animation: fadeUp .55s .16s ease both;
+  }
+  .hero-stats {
+    display: flex; justify-content: center; gap: 2.5rem;
+    margin-top: 2.5rem;
+    animation: fadeUp .55s .24s ease both;
+  }
+  .hero-stat { text-align: center; }
+  .hero-stat .val {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem;
+    color: var(--olive-pale);
+    display: block;
+  }
+  .hero-stat .lbl {
+    font-size: .75rem;
+    color: var(--parchment);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: .08em;
+  }
+
+  /* ─── MAIN CONTENT ─── */
+  .main { max-width: 960px; margin: 0 auto; padding: 2.5rem 1.5rem 4rem; }
+
+  /* ─── CARD ─── */
+  .card {
+    background: var(--white);
+    border: 1px solid var(--parchment);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .card-header {
+    background: var(--olive-dark);
+    padding: 1rem 1.5rem;
+    display: flex; align-items: center; gap: .75rem;
+  }
+  .card-header h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.2rem;
+    color: var(--cream);
+    font-weight: 400;
+  }
+  .card-header .icon {
+    width: 32px; height: 32px;
+    background: rgba(255,255,255,.12);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem;
+  }
+  .card-body { padding: 1.75rem 1.5rem; }
+
+  /* ─── FORM ─── */
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem 1.25rem;
+  }
+  .form-grid.full { grid-template-columns: 1fr; }
+  .form-group { display: flex; flex-direction: column; gap: .35rem; }
+  .form-group label {
+    font-family: 'DM Mono', monospace;
+    font-size: .7rem;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .form-group input {
+    border: 1.5px solid var(--parchment);
+    border-radius: var(--radius);
+    padding: .6rem .85rem;
+    font-family: 'Lato', sans-serif;
+    font-size: .93rem;
+    background: var(--cream);
+    color: var(--ink);
+    transition: border-color .18s, box-shadow .18s;
+    outline: none;
+  }
+  .form-group input:focus {
+    border-color: var(--olive);
+    box-shadow: 0 0 0 3px rgba(107,124,60,.15);
+  }
+  .form-group input::placeholder { color: var(--parchment); }
+
+  /* ─── BUTTONS ─── */
+  .btn-row { display: flex; gap: .75rem; margin-top: 1.5rem; flex-wrap: wrap; }
+  .btn {
+    padding: .65rem 1.5rem;
+    border-radius: var(--radius);
+    font-family: 'DM Mono', monospace;
+    font-size: .78rem;
+    letter-spacing: .07em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: 1.5px solid transparent;
+    transition: all .18s;
+  }
+  .btn-primary {
+    background: var(--olive);
+    color: var(--white);
+    border-color: var(--olive);
+  }
+  .btn-primary:hover { background: var(--olive-dark); border-color: var(--olive-dark); }
+  .btn-outline {
+    background: transparent;
+    color: var(--olive);
+    border-color: var(--parchment);
+  }
+  .btn-outline:hover { border-color: var(--olive); background: rgba(107,124,60,.06); }
+  .btn-danger {
+    background: transparent;
+    color: var(--danger);
+    border-color: #e0c0b8;
+  }
+  .btn-danger:hover { background: var(--danger-bg); border-color: var(--danger); }
+  .btn-sm {
+    padding: .35rem .85rem;
+    font-size: .68rem;
+  }
+
+  /* ─── TOAST ─── */
+  #toast {
+    position: fixed; top: 80px; right: 1.5rem;
+    z-index: 999;
+    padding: .7rem 1.2rem;
+    border-radius: var(--radius);
+    font-family: 'DM Mono', monospace;
+    font-size: .75rem;
+    letter-spacing: .06em;
+    box-shadow: var(--shadow-lg);
+    opacity: 0;
+    transform: translateY(-10px);
+    transition: opacity .25s, transform .25s;
+    pointer-events: none;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.ok   { background: var(--success-bg); color: var(--success); border: 1px solid #acd4a0; }
+  #toast.err  { background: var(--danger-bg);  color: var(--danger);  border: 1px solid #d4a8a0; }
+
+  /* ─── TABLE ─── */
+  .table-wrap { overflow-x: auto; border-radius: var(--radius-lg); box-shadow: var(--shadow); }
+  table { width: 100%; border-collapse: collapse; background: var(--white); font-size: .88rem; }
+  thead tr { background: var(--olive-dark); }
+  thead th {
+    padding: .85rem 1rem;
+    text-align: left;
+    font-family: 'DM Mono', monospace;
+    font-size: .68rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--olive-pale);
+    font-weight: 400;
+    white-space: nowrap;
+  }
+  tbody tr { border-bottom: 1px solid var(--cream-dark); transition: background .12s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(107,124,60,.04); }
+  tbody td { padding: .8rem 1rem; color: var(--ink); vertical-align: middle; }
+  .mono { font-family: 'DM Mono', monospace; font-size: .8rem; color: var(--muted); }
+
+  /* ─── PROGRESS BAR ─── */
+  .bar-bg {
+    height: 6px; border-radius: 3px;
+    background: var(--cream-dark);
+    margin-top: 4px; overflow: hidden;
+  }
+  .bar-fill { height: 100%; border-radius: 3px; transition: width .4s ease; }
+
+  /* ─── TAGS ─── */
+  .tag {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: .25rem .75rem;
+    border-radius: 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: .68rem;
+    letter-spacing: .06em;
+    font-weight: 500;
+  }
+  .tag-ok   { background: var(--success-bg); color: var(--success); }
+  .tag-bad  { background: var(--danger-bg);  color: var(--danger); }
+  .tag-warn { background: var(--warn-bg);    color: var(--warn); }
+  .tag::before { content: '●'; font-size: 7px; }
+
+  /* ─── FILTER ROW ─── */
+  .filter-row {
+    display: flex; gap: .75rem; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap;
+  }
+  .filter-row input, .filter-row select {
+    border: 1.5px solid var(--parchment);
+    border-radius: var(--radius);
+    padding: .5rem .85rem;
+    font-family: 'Lato', sans-serif;
+    font-size: .85rem;
+    background: var(--white);
+    color: var(--ink);
+    outline: none;
+    transition: border-color .18s;
+  }
+  .filter-row input:focus, .filter-row select:focus { border-color: var(--olive); }
+  .filter-row input { width: 210px; }
+
+  /* ─── SUMMARY ─── */
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+  }
+  .stat-card {
+    background: var(--white);
+    border: 1px solid var(--parchment);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem 1.5rem;
+    box-shadow: var(--shadow);
+    position: relative;
+    overflow: hidden;
+  }
+  .stat-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 3px;
+  }
+  .stat-card.all::before  { background: var(--olive); }
+  .stat-card.good::before { background: var(--success); }
+  .stat-card.bad::before  { background: var(--danger); }
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: .68rem;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: .4rem;
+  }
+  .stat-val {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2.4rem;
+    color: var(--ink);
+    line-height: 1;
+  }
+  .stat-card.good .stat-val { color: var(--success); }
+  .stat-card.bad  .stat-val { color: var(--danger); }
+
+  .rank-list { display: flex; flex-direction: column; gap: .5rem; }
+  .rank-item {
+    display: flex; align-items: center; gap: 1rem;
+    padding: .7rem 1rem;
+    background: var(--cream);
+    border-radius: var(--radius);
+    border: 1px solid var(--cream-dark);
+  }
+  .rank-num {
+    font-family: 'DM Mono', monospace;
+    font-size: .72rem;
+    color: var(--muted);
+    min-width: 20px;
+  }
+  .rank-name { flex: 1; font-size: .9rem; font-weight: 700; }
+  .rank-id   { font-family: 'DM Mono', monospace; font-size: .72rem; color: var(--muted); }
+  .rank-pct  { font-family: 'DM Serif Display', serif; font-size: 1.3rem; min-width: 58px; text-align: right; }
+  .empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+    color: var(--muted);
+    font-style: italic;
+  }
+  .empty-state .big { font-size: 2.5rem; margin-bottom: .5rem; opacity: .35; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  @media (max-width: 600px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .stat-grid  { grid-template-columns: 1fr; }
+    .hero-stats { gap: 1.5rem; }
+    nav { padding: 0 1rem; }
+    .main { padding: 2rem 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">Attend<span>Track</span></div>
+  <ul class="nav-tabs">
+    <li><button class="active" onclick="switchTab('entry',this)">Entry</button></li>
+    <li><button onclick="switchTab('records',this)">Records</button></li>
+    <li><button onclick="switchTab('summary',this)">Summary</button></li>
+  </ul>
+</nav>
+
+<div class="page">
+
+  <!-- ─── ENTRY PANE ─── -->
+  <div class="pane active" id="pane-entry">
+
+    <div class="hero">
+      <div class="hero-eyebrow">Prathyusha Engineering College · DBMS Mini Project</div>
+      <h1>Attendance<br/><em>Percentage Calculator</em></h1>
+      <p class="hero-sub">Track, store and calculate student attendance with eligibility status — powered by DBMS concepts.</p>
+      <div class="hero-stats">
+        <div class="hero-stat"><span class="val" id="h-total">0</span><span class="lbl">Students</span></div>
+        <div class="hero-stat"><span class="val" id="h-elig">0</span><span class="lbl">Eligible</span></div>
+        <div class="hero-stat"><span class="val" id="h-avg">—</span><span class="lbl">Avg %</span></div>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="card" style="animation: fadeUp .45s .1s ease both; opacity:0; animation-fill-mode:forwards;">
+        <div class="card-header">
+          <div class="icon">✏️</div>
+          <h2>Add or update student record</h2>
+        </div>
+        <div class="card-body">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Student ID</label>
+              <input type="text" id="f-id" placeholder="e.g. S001"/>
+            </div>
+            <div class="form-group">
+              <label>Full Name</label>
+              <input type="text" id="f-name" placeholder="e.g. Arun Kumar"/>
+            </div>
+            <div class="form-group">
+              <label>Total Classes Conducted</label>
+              <input type="number" id="f-total" placeholder="e.g. 60" min="1"/>
+            </div>
+            <div class="form-group">
+              <label>Classes Attended</label>
+              <input type="number" id="f-att" placeholder="e.g. 48" min="0"/>
+            </div>
+          </div>
+
+          <!-- Live preview -->
+          <div id="preview" style="display:none; margin-top:1.25rem; padding:1rem 1.25rem; background:var(--cream); border:1px solid var(--parchment); border-radius:var(--radius); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.75rem;">
+            <div>
+              <div style="font-family:'DM Mono',monospace;font-size:.68rem;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-bottom:.2rem;">Live preview</div>
+              <div style="font-family:'DM Serif Display',serif;font-size:1.6rem;" id="prev-pct">—%</div>
+              <div class="bar-bg" style="width:200px;"><div class="bar-fill" id="prev-bar" style="width:0%;background:var(--olive)"></div></div>
+            </div>
+            <div id="prev-tag"></div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="saveRecord()">Save Record</button>
+            <button class="btn btn-outline" onclick="clearForm()">Clear</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── RECORDS PANE ─── -->
+  <div class="pane" id="pane-records">
+    <div class="main">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.5rem; flex-wrap:wrap; gap:1rem;">
+        <div>
+          <h1 style="font-family:'DM Serif Display',serif;font-size:1.8rem;font-weight:400;">Student Records</h1>
+          <p style="color:var(--muted);font-size:.88rem;margin-top:.2rem;">All stored attendance data</p>
+        </div>
+        <button class="btn btn-danger" onclick="clearAll()">Clear All Records</button>
+      </div>
+
+      <div class="filter-row">
+        <input type="text" id="search" placeholder="🔍  Search by name or ID…" oninput="renderTable()"/>
+        <select id="f-status" onchange="renderTable()">
+          <option value="all">All students</option>
+          <option value="ok">Eligible (≥ 75%)</option>
+          <option value="warn">At risk (65–74%)</option>
+          <option value="bad">Not eligible (< 65%)</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Student ID</th>
+              <th>Name</th>
+              <th>Attended</th>
+              <th>Total</th>
+              <th>Percentage</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ─── SUMMARY PANE ─── -->
+  <div class="pane" id="pane-summary">
+    <div class="main">
+      <div style="margin-bottom:1.75rem;">
+        <h1 style="font-family:'DM Serif Display',serif;font-size:1.8rem;font-weight:400;">Summary</h1>
+        <p style="color:var(--muted);font-size:.88rem;margin-top:.2rem;">Overall class attendance overview</p>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat-card all">
+          <div class="stat-label">Total Students</div>
+          <div class="stat-val" id="s-total">0</div>
+        </div>
+        <div class="stat-card good">
+          <div class="stat-label">Eligible (≥ 75%)</div>
+          <div class="stat-val" id="s-elig">0</div>
+        </div>
+        <div class="stat-card bad">
+          <div class="stat-label">Not Eligible</div>
+          <div class="stat-val" id="s-bad">0</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="icon">📊</div>
+          <h2>Ranked by attendance percentage</h2>
+        </div>
+        <div class="card-body">
+          <div class="rank-list" id="rank-list">
+            <div class="empty-state"><div class="big">📋</div>No records yet. Add students from the Entry tab.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+  /* ── DATA ── */
+  let db = JSON.parse(localStorage.getItem('att_v2') || '[]');
+  function persist() { localStorage.setItem('att_v2', JSON.stringify(db)); }
+
+  function pct(a, t) { return t > 0 ? Math.round((a / t) * 1000) / 10 : 0; }
+
+  function statusOf(p) {
+    if (p >= 75) return { cls:'ok',   label:'Eligible' };
+    if (p >= 65) return { cls:'warn', label:'At risk'  };
+    return           { cls:'bad',  label:'Not eligible' };
+  }
+
+  function barColor(p) {
+    if (p >= 75) return 'var(--success)';
+    if (p >= 65) return '#c8a840';
+    return 'var(--danger)';
+  }
+
+  /* ── TOAST ── */
+  let _toastTimer;
+  function toast(msg, type='ok') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'show ' + type;
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => el.className = '', 3000);
+  }
+
+  /* ── HERO STATS ── */
+  function refreshHero() {
+    const n = db.length;
+    document.getElementById('h-total').textContent = n;
+    document.getElementById('h-elig').textContent  = db.filter(r => pct(r.a,r.t) >= 75).length;
+    if (n === 0) { document.getElementById('h-avg').textContent = '—'; return; }
+    const avg = db.reduce((s,r) => s + pct(r.a,r.t), 0) / n;
+    document.getElementById('h-avg').textContent = avg.toFixed(1) + '%';
+  }
+
+  /* ── TAB SWITCH ── */
+  function switchTab(id, btn) {
+    document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-tabs button').forEach(b => b.classList.remove('active'));
+    document.getElementById('pane-'+id).classList.add('active');
+    btn.classList.add('active');
+    if (id === 'records') renderTable();
+    if (id === 'summary') renderSummary();
+    refreshHero();
+  }
+
+  /* ── LIVE PREVIEW ── */
+  ['f-total','f-att'].forEach(id => document.getElementById(id).addEventListener('input', livePreview));
+  function livePreview() {
+    const t = parseFloat(document.getElementById('f-total').value);
+    const a = parseFloat(document.getElementById('f-att').value);
+    const box = document.getElementById('preview');
+    if (!t || !a || isNaN(t) || isNaN(a) || t <= 0 || a < 0) { box.style.display='none'; return; }
+    const p = pct(a, t);
+    const s = statusOf(p);
+    box.style.display = 'flex';
+    document.getElementById('prev-pct').textContent = p + '%';
+    document.getElementById('prev-bar').style.width = Math.min(p,100)+'%';
+    document.getElementById('prev-bar').style.background = barColor(p);
+    document.getElementById('prev-tag').innerHTML = `<span class="tag tag-${s.cls}">${s.label}</span>`;
+  }
+
+  /* ── SAVE ── */
+  function saveRecord() {
+    const id   = document.getElementById('f-id').value.trim();
+    const name = document.getElementById('f-name').value.trim();
+    const t    = parseInt(document.getElementById('f-total').value);
+    const a    = parseInt(document.getElementById('f-att').value);
+
+    if (!id || !name) return toast('Enter student ID and name.', 'err');
+    if (!t || t < 1)  return toast('Total classes must be ≥ 1.', 'err');
+    if (isNaN(a)||a<0) return toast('Attended classes cannot be negative.', 'err');
+    if (a > t)         return toast('Attended cannot exceed total classes.', 'err');
+
+    const idx = db.findIndex(r => r.id === id);
+    if (idx >= 0) { db[idx] = {id,name,t,a}; toast(`Updated — ${name}`); }
+    else          { db.push({id,name,t,a});   toast(`Saved — ${name}`); }
+    persist(); clearForm(); refreshHero();
+  }
+
+  function clearForm() {
+    ['f-id','f-name','f-total','f-att'].forEach(x => document.getElementById(x).value='');
+    document.getElementById('preview').style.display='none';
+  }
+
+  /* ── EDIT ── */
+  function editRow(id) {
+    const r = db.find(r => r.id===id);
+    if (!r) return;
+    document.getElementById('f-id').value   = r.id;
+    document.getElementById('f-name').value = r.name;
+    document.getElementById('f-total').value= r.t;
+    document.getElementById('f-att').value  = r.a;
+    switchTab('entry', document.querySelector('.nav-tabs button'));
+    livePreview();
+  }
+
+  /* ── DELETE ── */
+  function deleteRow(id) {
+    db = db.filter(r => r.id !== id);
+    persist(); renderTable(); refreshHero();
+    toast('Record deleted.', 'err');
+  }
+
+  function clearAll() {
+    if (!db.length) return;
+    if (!confirm('Clear all records?')) return;
+    db = []; persist(); renderTable(); refreshHero();
+    toast('All records cleared.', 'err');
+  }
+
+  /* ── RENDER TABLE ── */
+  function renderTable() {
+    const q  = (document.getElementById('search').value||'').toLowerCase();
+    const fs = document.getElementById('f-status').value;
+    let rows = db.filter(r => {
+      const p = pct(r.a, r.t);
+      const s = statusOf(p).cls;
+      const matchQ = r.id.toLowerCase().includes(q) || r.name.toLowerCase().includes(q);
+      const matchS = fs==='all'||fs===s;
+      return matchQ && matchS;
+    });
+
+    const tbody = document.getElementById('tbody');
+    if (!rows.length) {
+      tbody.innerHTML = `<tr><td colspan="8"><div class="empty-state"><div class="big">🔍</div>${db.length?'No matches found.':'No records yet.'}</div></td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map((r,i) => {
+      const p = pct(r.a, r.t);
+      const s = statusOf(p);
+      return `<tr>
+        <td class="mono">${i+1}</td>
+        <td class="mono">${r.id}</td>
+        <td style="font-weight:700">${r.name}</td>
+        <td>${r.a}</td>
+        <td>${r.t}</td>
+        <td>
+          <span style="font-weight:700">${p}%</span>
+          <div class="bar-bg"><div class="bar-fill" style="width:${Math.min(p,100)}%;background:${barColor(p)}"></div></div>
+        </td>
+        <td><span class="tag tag-${s.cls}">${s.label}</span></td>
+        <td style="white-space:nowrap">
+          <button class="btn btn-outline btn-sm" onclick="editRow('${r.id}')">Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteRow('${r.id}')" style="margin-left:4px">Del</button>
+        </td>
+      </tr>`;
+    }).join('');
+  }
+
+  /* ── RENDER SUMMARY ── */
+  function renderSummary() {
+    const n = db.length;
+    const elig = db.filter(r => pct(r.a,r.t) >= 75).length;
+    document.getElementById('s-total').textContent = n;
+    document.getElementById('s-elig').textContent  = elig;
+    document.getElementById('s-bad').textContent   = n - elig;
+
+    const list = document.getElementById('rank-list');
+    if (!n) {
+      list.innerHTML = '<div class="empty-state"><div class="big">📋</div>No records yet. Add students from the Entry tab.</div>';
+      return;
+    }
+    const sorted = [...db].sort((a,b) => pct(b.a,b.t)-pct(a.a,a.t));
+    list.innerHTML = sorted.map((r,i) => {
+      const p = pct(r.a,r.t);
+      const s = statusOf(p);
+      return `<div class="rank-item">
+        <span class="rank-num">${i+1}</span>
+        <div style="flex:1">
+          <span class="rank-name">${r.name}</span>
+          <span class="rank-id"> · ${r.id}</span>
+          <div class="bar-bg" style="margin-top:4px;"><div class="bar-fill" style="width:${Math.min(p,100)}%;background:${barColor(p)}"></div></div>
+        </div>
+        <span class="rank-pct" style="color:${barColor(p)}">${p}%</span>
+        <span class="tag tag-${s.cls}">${s.label}</span>
+      </div>`;
+    }).join('');
+  }
+
+  refreshHero();
+</script>
+</body>
+</html>
